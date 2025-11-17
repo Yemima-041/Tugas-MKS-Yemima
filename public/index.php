@@ -13,7 +13,7 @@
 <div class="school-list">
     <?php
     // Baca file JSON
-    $json_file = 'data_sekolah.json';
+    $json_file = __DIR__ . '/../private/data_sekolah.json';
     $json_data = file_get_contents($json_file);
     if ($json_data === false) {
         die("Error: Tidak dapat membaca file $json_file.");
@@ -80,7 +80,6 @@
         <p>Masukkan 4 digit terakhir nomor telepon pendamping untuk mengunduh PDF.</p>
         <form id="verificationForm">
             <input type="hidden" id="pdfFileInput" name="pdf_file">
-            <input type="hidden" id="expectedCodeInput" name="expected_code"> <!-- Simpan kode yang benar di sini -->
             <label for="verificationCode">Kode Verifikasi (4 Digit):</label>
             <input type="text" id="verificationCode" name="code_input" placeholder="XXXX" maxlength="4" required>
             <div id="errorMessage" class="error-message"></div>
@@ -94,7 +93,6 @@
 
     function openModal(pdfFile, expectedCode, pendampingName) {
         document.getElementById("pdfFileInput").value = pdfFile;
-        document.getElementById("expectedCodeInput").value = expectedCode; // Simpan kode yang benar
         document.getElementById("modal-pendamping-name").textContent = "Pendamping: " + pendampingName;
         document.getElementById("verificationCode").value = ""; // Kosongkan input user
         document.getElementById("errorMessage").textContent = ""; // Kosongkan error
@@ -113,66 +111,32 @@
     }
 
     // Handle form submission (Client-Side Verification) - Updated for forced download
-    document.getElementById("verificationForm").addEventListener("submit", function(event) {
-        event.preventDefault(); // Prevent default form submission
+   document.getElementById("verificationForm").addEventListener("submit", function(event) {
+    event.preventDefault();
 
-        const input_code = document.getElementById("verificationCode").value.trim();
-        const expected_code = document.getElementById("expectedCodeInput").value; // Ambil kode yang benar
-        const errorMessageDiv = document.getElementById("errorMessage");
-        const pdfFileToDownload = document.getElementById("pdfFileInput").value;
+    const kode_user = document.getElementById("verificationCode").value.trim();
+    const pdf_file = document.getElementById("pdfFileInput").value;
+    const pendamping = document.getElementById("modal-pendamping-name").textContent.replace("Pendamping: ", "");
 
-        // Clear previous error
-        errorMessageDiv.textContent = "";
-
-        if (input_code.length !== 4 || isNaN(input_code)) {
-            errorMessageDiv.textContent = "Kode harus berupa 4 digit angka.";
-            return;
+    fetch("verify.php", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            kode: kode_user,
+            pdf: pdf_file,
+            pendamping: pendamping
+        })
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (data.success) {
+            window.location.href = data.download_url;  // server kasih link aman
+        } else {
+            document.getElementById("errorMessage").textContent = data.message;
         }
-
-        if (input_code !== expected_code) {
-            errorMessageDiv.textContent = "Kode verifikasi salah.";
-            return;
-        }
-
-        // Jika kode benar, coba unduh file
-        // Membuat URL absolut untuk file PDF
-        const pdfUrl = `pdf_files/${encodeURIComponent(pdfFileToDownload)}`; // encodeURIComponent untuk keamanan nama file
-
-        // Coba trigger download menggunakan fetch dan Blob
-        // Ini lebih andal untuk memaksa download dibanding window.location.href
-        fetch(pdfUrl)
-            .then(response => {
-                if (!response.ok) {
-                    throw new Error(`Gagal mengambil file: ${response.status} ${response.statusText}`);
-                }
-                return response.blob(); // Ambil file sebagai Blob
-            })
-            .then(blob => {
-                // Buat URL objek untuk Blob
-                const blobUrl = window.URL.createObjectURL(blob);
-
-                // Buat link sementara untuk Blob
-                const downloadLink = document.createElement('a');
-                downloadLink.href = blobUrl;
-                downloadLink.download = pdfFileToDownload; // Nama file saat diunduh
-
-                // Simulasikan klik pada link download
-                document.body.appendChild(downloadLink);
-                downloadLink.click();
-
-                // Hapus link sementara dan bebaskan URL objek
-                document.body.removeChild(downloadLink);
-                window.URL.revokeObjectURL(blobUrl);
-
-                // Tutup modal setelah download dimulai
-                closeModal();
-            })
-            .catch(error => {
-                console.error('Error saat mengunduh file:', error);
-                errorMessageDiv.textContent = 'Gagal mengunduh file. Silakan coba lagi nanti.';
-            });
-
     });
+});
+
 </script>
 
 </body>
